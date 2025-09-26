@@ -13,6 +13,7 @@ function getData(callback){
             id: 1,
             name: 'Jasmine'
         }
+        //pass nothing for error, this would never error but passed it to show error logic
         callback(null, data)
     }, 1000)
 }
@@ -22,7 +23,7 @@ app.get("/callback", (req, res) => {
         if(err){
             return res.status(500).json({error: "Error fetching data"})
         }
-        res.json({userData: data})
+        res.json({userData: data, function: 'Callback'})
     })
 })
 
@@ -43,7 +44,7 @@ function getDataPromise(){
 
 app.get('/promise', (req, res) => {
     getDataPromise()
-    .then((data) =>res.json({UserData: data}))
+    .then((data) =>res.json({UserData: data, function: 'Promise'}))
     .catch((err)=>{
         console.error(err)
         res.status(500).json({error: "Error fetching data"})
@@ -64,7 +65,7 @@ async function getPromiseAsync(){
 app.get("/async", async (req, res) => {
     try{
         const data = await getPromiseAsync()
-        res.json({userData: data})
+        res.json({userData: data, function: 'async'})
     }catch(err){
         console.error(err)
         res.status(500).json({error: "Error fetching data"})
@@ -77,7 +78,7 @@ const readFilePromise = require('fs').promises.readFile;
 
 app.get("/file", (req, res) => {
     readFilePromise('text.txt', 'utf8')
-        .then(data => res.json({File: data}))
+        .then(data => res.json({File: data, function: 'fs'}))
         .catch((err) => {
             console.error('Error:', err)
             res.status(500).json({error: "Error fetching file"})
@@ -86,43 +87,35 @@ app.get("/file", (req, res) => {
 
 
 //Helper function to simulate delay
-function simulateDelay(ms){
-    return new Promise(resolve => setTimeout(resolve, ms))
-}
-
-async function login(){
-    console.log("Logging in...")
-    await simulateDelay(1000)
-    return "User is now logged in"
-}
-
-async function fetchData(){
-    console.log("Fetching data...")
-    await simulateDelay(1000)
-    return {id: 1, name: 'Jasmine'}
-}
-
-async function render(data) {
-    console.log("Rendering data...")
-    await simulateDelay(1000)
-    return JSON.stringify(data)
+function simulateDelay(ms, timePassed, message){
+    return new Promise(resolve => {
+        setTimeout( () => {
+            const newTime = timePassed + ms / 1000
+            console.log(`(${newTime} sec) ${message}`)
+            resolve(newTime)
+        }, ms)
+    })
 }
 
 app.get('/chain', async (req, res) => {
-    try{
-        const userLogin = await login()
-        const data = await fetchData()
-        const renderResult = await render(data)
-
-        res.json({
-            login: userLogin,
-            fetchData: data,
-            render: renderResult
+    simulateDelay(1000, 0, "Logging in...")
+        .then(timePassed => simulateDelay(1000, timePassed, "Logged in"))
+        .then(timePassed => simulateDelay(1000, timePassed, "Fetching Data..."))
+        .then(timePassed => simulateDelay(1000, timePassed, "Data fetched"))
+        .then(timePassed => simulateDelay(1000, timePassed, "Rendering Data..."))
+        .then(timePassed => simulateDelay(1000, timePassed, "Data Rendered"))
+        .then(() => {
+            res.json({steps: [
+                "Login complete",
+                "Fetched user data",
+                "Renderd UI"
+            ], function: 'chain'})
         })
-    }catch(err){
-        console.error(err)
-        res.status(500).json({error: err})
-    }
+        .catch(err => {
+            console.error(err)
+            res.status(500).json({error: "Error chaining events"})
+        })
+        
 })
 
 app.listen(port, console.log("Server is running..."))
